@@ -10,6 +10,8 @@
       <h1>受付モード(出席登録)</h1>
       <p class="page-sub">第${event.number}回 ${event.name} · ${event.dateLabel!"開催日未定"}</p>
     </div>
+    <#assign mode = "check-in">
+    <#include "_reception-mode-switch.ftl">
   </div>
 
   <nav class="pill-tabs" aria-label="お店">

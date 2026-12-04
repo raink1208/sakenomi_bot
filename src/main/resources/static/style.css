@@ -1214,12 +1214,132 @@ a.list-row:hover { background: var(--surface-alt); }
 .check-in-save-state { color: var(--muted); font-size: 0.8125rem; }
 .check-in-save-state.dirty { color: var(--accent-text); font-weight: 700; }
 
+/* 受付モード / 会計モードの切り替え */
+.mode-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-sunken); }
+.mode-switch a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 9px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.mode-switch a:hover { color: var(--text); }
+.mode-switch a[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+
+.party-card-modes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ==== 会計モード(受領登録) ==== */
+/* 画面下の固定バーが 2 段になる分、最後の参加者がバーに隠れないよう余白を広げる */
+.check-in.checkout { padding-bottom: 150px; }
+
+.checkout-diff { font-weight: 700; }
+.checkout-diff.short { color: var(--danger-text); }
+.checkout-diff.over { color: var(--accent-text); }
+.checkout-diff.even { color: var(--success-text); }
+
+.checkout-split-hint { margin: 0; color: var(--text-2); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+
+.checkout-tile {
+  position: relative;
+  display: flex;
+  min-height: 72px;
+  background: var(--surface);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.checkout-tile[hidden] { display: none; }
+.checkout-tile:hover { border-color: var(--faint); }
+.checkout-tile.is-absent { background: var(--surface-alt); }
+/* 受領済は塗りつぶし、未受領は点線枠(受付モードの出席 / 未登録と同じ見せ方) */
+.checkout-tile.is-paid { background: var(--success); border-style: solid; border-color: var(--success); color: #ffffff; }
+.checkout-tile-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 11px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.06s ease;
+}
+.checkout-tile-main:active { transform: scale(0.97); }
+.checkout-tile-top { display: flex; align-items: center; gap: 4px 6px; flex-wrap: wrap; min-width: 0; }
+.checkout-tile-top .check-in-name { display: inline; }
+.checkout-tile-amount { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.checkout-tile.is-paid .checkout-tile-amount { color: #ffffff; font-size: 1.0625rem; font-weight: 700; }
+.checkout-tile.is-paid .check-in-tag { border-color: transparent; background: rgba(255, 255, 255, 0.2); color: #ffffff; }
+.checkout-tile .check-in-tag[hidden] { display: none; }
+/* 未保存の変更がある参加者の目印 */
+.checkout-tile.is-changed::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* 画面下のバー: 1段目が「登録する金額」、2段目が保存 */
+.checkout-bar .checkout-amount-row { padding-bottom: 0; }
+.checkout-amount-label { font-size: 0.8125rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.checkout-amount-field { min-height: 44px; border-radius: var(--radius); border-width: 1.5px; border-color: var(--accent); }
+.checkout-amount-field.is-empty { border-color: var(--border-strong); }
+.checkout-amount-field input {
+  width: 120px;
+  flex: none;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: right;
+}
+.checkout-amount-field input::placeholder { font-size: 0.875rem; font-weight: 500; color: var(--faint); }
+.checkout-step,
+.checkout-preset {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.checkout-step:hover,
+.checkout-preset:hover { border-color: var(--border-strong); }
+.checkout-presets { display: flex; gap: 6px; flex-wrap: wrap; }
+.checkout-preset[hidden] { display: none; }
+.checkout-preset[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.checkout-bulk-short { display: none; }
+
 /* ==== 画面下タブバー(スマホ幅のみ) ==== */
 .tabbar { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .check-in-tile, .check-in-meter span, .meter span { transition: none; }
-  .check-in-tile:active { transform: none; }
+  .check-in-tile, .check-in-meter span, .meter span, .checkout-tile, .checkout-tile-main { transition: none; }
+  .check-in-tile:active, .checkout-tile-main:active { transform: none; }
 }
 
 /* ==== スマホ幅 ==== */
@@ -1373,6 +1493,22 @@ a.list-row:hover { background: var(--surface-alt); }
   .check-in-bar-inner .spacer { display: none; }
   .check-in-save-state { width: 100%; text-align: center; }
   .check-in-bar-inner .button { flex: 1; min-height: 48px; padding: 0 10px; }
+  .party-card-modes { flex: 1 1 100%; }
+  .party-card-head .party-card-modes .button { flex: 1 1 0; }
+  .check-in .page-head .mode-switch { width: 100%; }
+  .mode-switch a { flex: 1; }
+
+  /* 会計モード */
+  .check-in.checkout { padding-bottom: 270px; }
+  .checkout-bulk-long { display: none; }
+  .checkout-bulk-short { display: inline; }
+  .checkout-amount-row { gap: 8px; }
+  .checkout-amount-label { width: 100%; }
+  .checkout-amount-field { flex: 1; min-height: 48px; }
+  .checkout-amount-field input { width: 100%; flex: 1; font-size: 1.25rem; }
+  .checkout-step { min-height: 48px; padding: 0 10px; }
+  /* 候補は横スクロールで 1 行に収める */
+  .checkout-presets { width: 100%; flex-wrap: nowrap; overflow-x: auto; }
 
   .tabbar {
     position: fixed;

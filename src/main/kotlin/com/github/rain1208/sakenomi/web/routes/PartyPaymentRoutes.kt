@@ -2,6 +2,7 @@ package com.github.rain1208.sakenomi.web.routes
 
 import com.github.rain1208.sakenomi.discord.DiscordGateway
 import com.github.rain1208.sakenomi.domain.AttendanceStatus
+import com.github.rain1208.sakenomi.domain.Event
 import com.github.rain1208.sakenomi.domain.ParticipantIds
 import com.github.rain1208.sakenomi.domain.ServiceException
 import com.github.rain1208.sakenomi.repository.PartyRepository
@@ -146,20 +147,9 @@ fun Route.partyPaymentRoutes(
             }
 
             val entries = attendanceService.list(event, party.orderNo).single().entries
-            val guestNames = guestService.listActive(event).associate { it.participantId to it.name }
-            val memberNames = rosterService.resolveDisplayNames(
-                ctx.guild.idLong,
-                event.id,
-                entries.map { it.userId }.filterNot { ParticipantIds.isGuest(it) },
-            )
-            val nameOf = { userId: Long -> guestNames[userId] ?: memberNames[userId] ?: userId.toString() }
-            // 人数が多くても探しやすいよう、幹事 → メンバー → ゲストの順に、それぞれ名前順で並べる
-            val collator = Collator.getInstance(Locale.JAPANESE)
+            val nameOf = participantNames(ctx.guild.idLong, event, entries, guestService, rosterService)
             val people = entries
-                .sortedWith(
-                    compareBy<AttendanceEntry>({ it.userId != event.organizerUserId }, { ParticipantIds.isGuest(it.userId) })
-                        .thenBy(collator) { nameOf(it.userId) },
-                )
+                .sortedWith(receptionOrder(event, nameOf))
                 .map { entry ->
                     mapOf(
                         "id" to entry.userId,
@@ -210,6 +200,93 @@ fun Route.partyPaymentRoutes(
             val statuses = (after - before).associateWith { "PRESENT" } + (before - after).associateWith { "CLEAR" }
             attendanceService.setAll(event, party.orderNo, statuses, ctx.session.userId)
             call.respondRedirect("/g/${ctx.guild.idLong}/parties/${party.id}/check-in?saved=1")
+        }
+
+        // 人数が多いイベント向けの会計(受領金額)登録専用ページ。「登録する金額」を決めてから名前をタップすると、その金額で受領済にする
+        get("/checkout") {
+            val ctx = requireGuildContext(gateway, settingsService) ?: return@get
+            val partyId = call.parameters["partyId"]?.toLongOrNull()
+            val party = partyId?.let { partyRepository.findById(it) }
+            val event = party?.let { eventService.findById(it.eventId) }
+            if (party == null || event == null || event.guildId != ctx.guild.idLong) {
+                call.respondText("お店情報が見つかりません", status = HttpStatusCode.NotFound)
+                return@get
+            }
+            if (!Permissions.isOrganizerOrAdmin(ctx.member, ctx.settings, event)) {
+                call.respondText("会計登録の権限がありません", status = HttpStatusCode.Forbidden)
+                return@get
+            }
+
+            val entries = attendanceService.list(event, party.orderNo).single().entries
+            val partyPayments = paymentService.list(event, party.orderNo).single()
+            val amounts = partyPayments.payments.associate { it.payerUserId to it.amount }
+            val nameOf = participantNames(ctx.guild.idLong, event, entries, guestService, rosterService)
+            val people = entries
+                .sortedWith(receptionOrder(event, nameOf))
+                .map { entry ->
+                    mapOf(
+                        "id" to entry.userId,
+                        "name" to nameOf(entry.userId),
+                        "isOrganizer" to (entry.userId == event.organizerUserId),
+                        "isGuest" to ParticipantIds.isGuest(entry.userId),
+                        "isAbsent" to (entry.status == AttendanceStatus.ABSENT),
+                        "amount" to amounts[entry.userId],
+                    )
+                }
+            // 「登録する金額」の初期値は割り勘の目安: 会計金額を欠席以外の人数(受領済の人は欠席でも含める)で割り、100円単位で切り上げる。
+            // 画面側の「割り勘」候補も同じ計算をする
+            val headcount = entries.count { it.status != AttendanceStatus.ABSENT || it.userId in amounts }
+            val defaultAmount = party.totalAmount?.takeIf { it > 0 && headcount > 0 }?.let { total ->
+                val unit = headcount * 100L
+                (total + unit - 1) / unit * 100
+            }
+
+            call.respond(
+                FreeMarkerContent(
+                    "party-checkout.ftl",
+                    mapOf(
+                        "session" to ctx.session,
+                        "guildId" to ctx.guild.idLong,
+                        "guildName" to ctx.guild.name,
+                        "isAdmin" to ctx.isAdmin,
+                        "event" to ViewModels.event(event),
+                        "party" to ViewModels.party(party, partyPayments.total),
+                        "parties" to partyService.list(event).map { ViewModels.party(it) },
+                        "people" to people,
+                        "paidCount" to people.count { it["amount"] != null },
+                        "defaultAmount" to defaultAmount,
+                        "saved" to (call.request.queryParameters["saved"] != null),
+                    ),
+                ),
+            )
+        }
+
+        post("/checkout") {
+            val ctx = requireGuildContext(gateway, settingsService) ?: return@post
+            val partyId = call.parameters["partyId"]?.toLongOrNull()
+            val party = partyId?.let { partyRepository.findById(it) }
+            val event = party?.let { eventService.findById(it.eventId) }
+            if (party == null || event == null || event.guildId != ctx.guild.idLong) {
+                call.respondText("お店情報が見つかりません", status = HttpStatusCode.NotFound)
+                return@post
+            }
+            if (!Permissions.isOrganizerOrAdmin(ctx.member, ctx.settings, event)) {
+                call.respondText("会計登録の権限がありません", status = HttpStatusCode.Forbidden)
+                return@post
+            }
+            val params = call.receiveParameters()
+            // 画面を開いてから金額を変えた人だけを反映する。受付モードと同じく、
+            // 他の幹事が同時に付けた受領記録を一括で上書きしないため。空欄・0 は受領記録の削除
+            val changes = params.names()
+                .filter { it.startsWith("amount_") }
+                .mapNotNull { key ->
+                    val userId = key.removePrefix("amount_").toLongOrNull() ?: return@mapNotNull null
+                    val after = parseAmountParam(params[key])
+                    val before = params["before_$userId"]?.trim()?.toLongOrNull() ?: 0L
+                    if (after == before) null else userId to after
+                }.toMap()
+            paymentService.setAll(event, party.orderNo, changes, ctx.session.userId)
+            call.respondRedirect("/g/${ctx.guild.idLong}/parties/${party.id}/checkout?saved=1")
         }
 
         post("/attendance-payments") {
@@ -264,4 +341,37 @@ fun Route.partyPaymentRoutes(
             call.respondRedirect("/g/${ctx.guild.idLong}/events/${event.id}")
         }
     }
+}
+
+/** 受付・会計モードで表示する参加者名(ゲストはゲスト名、メンバーはサーバーでの表示名) */
+private fun participantNames(
+    guildId: Long,
+    event: Event,
+    entries: List<AttendanceEntry>,
+    guestService: GuestService,
+    rosterService: RosterService,
+): (Long) -> String {
+    val guestNames = guestService.listActive(event).associate { it.participantId to it.name }
+    val memberNames = rosterService.resolveDisplayNames(
+        guildId,
+        event.id,
+        entries.map { it.userId }.filterNot { ParticipantIds.isGuest(it) },
+    )
+    return { userId -> guestNames[userId] ?: memberNames[userId] ?: userId.toString() }
+}
+
+/** 人数が多くても探しやすいよう、幹事 → メンバー → ゲストの順に、それぞれ名前順で並べる */
+private fun receptionOrder(event: Event, nameOf: (Long) -> String): Comparator<AttendanceEntry> {
+    val collator = Collator.getInstance(Locale.JAPANESE)
+    return compareBy<AttendanceEntry>({ it.userId != event.organizerUserId }, { ParticipantIds.isGuest(it.userId) })
+        .thenBy(collator) { nameOf(it.userId) }
+}
+
+/** 受領金額の入力値。空欄は 0(受領記録なし) */
+private fun parseAmountParam(value: String?): Long {
+    val text = value?.trim().orEmpty()
+    if (text.isEmpty()) return 0L
+    val amount = text.toLongOrNull() ?: throw ServiceException("金額は数字で入力してください")
+    if (amount < 0) throw ServiceException("金額は 0 以上で指定してください")
+    return amount
 }
