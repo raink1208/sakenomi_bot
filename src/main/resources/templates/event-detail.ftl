@@ -154,6 +154,9 @@
                   </div>
                   <#list party.attendance as a>
                     <div class="att-row" data-att-row>
+                      <#-- 画面を開いた時点の値。サーバー側でこれと比べ、変更した人だけを反映する -->
+                      <input type="hidden" name="before_status_${a.userId?c}" value="${a.status!"CLEAR"}">
+                      <input type="hidden" name="before_amount_${a.userId?c}" value="<#if a.receivedAmount??>${a.receivedAmount?c}</#if>">
                       <span class="att-name">${a.name}</span>
                       <div class="status-toggle-group" role="radiogroup" aria-label="${a.name}の出欠">
                         <label class="status-toggle status-toggle-present">

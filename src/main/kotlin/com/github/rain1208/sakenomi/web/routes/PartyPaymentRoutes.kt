@@ -303,21 +303,23 @@ fun Route.partyPaymentRoutes(
                 return@post
             }
             val params = call.receiveParameters()
+            // 画面を開いてから変更した人だけを反映する。受付・会計モードと同じく、
+            // 他の幹事が同時に付けた出欠・受領記録を、開いた時点の古い値で巻き戻さないため
             val statuses = params.names()
                 .filter { it.startsWith("status_") }
                 .mapNotNull { key ->
                     val userId = key.removePrefix("status_").toLongOrNull() ?: return@mapNotNull null
                     val status = params[key] ?: return@mapNotNull null
-                    userId to status
+                    if (status == params["before_status_$userId"]) null else userId to status
                 }.toMap()
             val amounts = params.names()
                 .filter { it.startsWith("amount_") }
                 .mapNotNull { key ->
                     val userId = key.removePrefix("amount_").toLongOrNull() ?: return@mapNotNull null
                     // 空欄は受領記録の削除として 0 扱い
-                    val value = params[key]?.trim() ?: return@mapNotNull null
-                    val amount = if (value.isEmpty()) 0L else value.toLongOrNull() ?: return@mapNotNull null
-                    userId to amount
+                    val after = parseAmountParam(params[key])
+                    val before = params["before_amount_$userId"]?.trim()?.toLongOrNull() ?: 0L
+                    if (after == before) null else userId to after
                 }.toMap()
             attendanceService.setAll(event, party.orderNo, statuses, ctx.session.userId)
             paymentService.setAll(event, party.orderNo, amounts, ctx.session.userId)

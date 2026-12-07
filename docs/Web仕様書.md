@@ -179,6 +179,7 @@ Web 固有の**閲覧範囲**(要件 line 82-85):
 | `POST /g/{gid}/parties/{pid}/edit` | 店名・会計金額の更新 | 幹事 / 運営 |
 | `POST /g/{gid}/parties/{pid}/delete` | 飲み会(お店)の削除(出欠・受領記録も削除) | 幹事 / 運営 |
 | `POST /g/{gid}/parties/{pid}/payments` | 受領記録の追加 | 幹事 / 運営 |
+| `POST /g/{gid}/parties/{pid}/attendance-payments` | イベント詳細からの出欠・受領金額の一括保存(画面表示後に出欠・金額を変更した参加者のみ反映。0 / 空欄は受領記録の削除、金額を登録した人は出席扱い) | 幹事 / 運営 |
 | `GET  /g/{gid}/parties/{pid}/check-in` | 出席登録画面(大人数向け) | 幹事 / 運営 |
 | `POST /g/{gid}/parties/{pid}/check-in` | 出席登録の保存(画面表示後に変更した参加者のみ出席 / 未登録を反映) | 幹事 / 運営 |
 | `GET  /g/{gid}/parties/{pid}/checkout` | 会計(受領金額)登録画面(大人数向け) | 幹事 / 運営 |
