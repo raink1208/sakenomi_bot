@@ -9,6 +9,7 @@ import com.github.rain1208.sakenomi.discord.listener.InteractionListener
 import com.github.rain1208.sakenomi.repository.EventRepository
 import com.github.rain1208.sakenomi.repository.PartyRepository
 import com.github.rain1208.sakenomi.repository.PaymentRepository
+import com.github.rain1208.sakenomi.scheduler.ReminderScheduler
 import com.github.rain1208.sakenomi.service.AttendanceService
 import com.github.rain1208.sakenomi.service.EventService
 import com.github.rain1208.sakenomi.service.GuestService
@@ -53,6 +54,9 @@ fun main() {
 
     // Web コンソールが Discord 情報を参照できるよう JDA を紐付ける(Web仕様書.md §1.3)
     koin.get<DiscordGateway>().attachJda(jda)
+
+    // 開催日前日のリマインド(§10.11)。送信に JDA を使うため attachJda の後に開始する
+    koin.get<ReminderScheduler>().start()
 
     startWebServer(
         config = config,

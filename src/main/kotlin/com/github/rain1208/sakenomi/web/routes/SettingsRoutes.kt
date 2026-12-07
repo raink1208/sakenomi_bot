@@ -5,6 +5,7 @@ import com.github.rain1208.sakenomi.domain.ServiceException
 import com.github.rain1208.sakenomi.domain.SettingKey
 import com.github.rain1208.sakenomi.repository.EventRepository
 import com.github.rain1208.sakenomi.service.SettingsService
+import com.github.rain1208.sakenomi.util.AppTime
 import com.github.rain1208.sakenomi.web.auth.requireGuildContext
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.freemarker.FreeMarkerContent
@@ -42,6 +43,9 @@ fun Route.settingsRoutes(gateway: DiscordGateway, settingsService: SettingsServi
                 return@post
             }
             val params = call.receiveParameters()
+            params["reminder-time"]?.takeIf { it.isNotBlank() }?.let { raw ->
+                settingsService.setReminderTime(ctx.guild.idLong, raw)
+            }
             for (key in SettingKey.entries) {
                 params[key.key]?.toLongOrNull()?.let { value ->
                     settingsService.set(ctx.guild.idLong, key, value)
@@ -85,6 +89,7 @@ private fun settingsModel(
     "roles" to gateway.listRoles(guildId).map { mapOf("id" to it.idLong, "name" to it.name) },
     "channels" to gateway.listTextChannels(guildId).map { mapOf("id" to it.idLong, "name" to it.name) },
     "nextNumber" to nextNumber,
+    "reminderTime" to AppTime.formatTime(settings.effectiveReminderTime),
     "current" to mapOf(
         SettingKey.EVENT_CATEGORY.key to settings.eventCategoryId,
         SettingKey.ARCHIVE_CATEGORY.key to settings.archiveCategoryId,

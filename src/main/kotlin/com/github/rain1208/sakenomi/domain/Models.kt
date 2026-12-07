@@ -1,6 +1,7 @@
 package com.github.rain1208.sakenomi.domain
 
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.OffsetDateTime
 
 /** ユーザー起因の業務エラー。メッセージをそのまま ephemeral 応答する */
@@ -31,13 +32,23 @@ data class GuildSettings(
     val adminRoleId: Long?,
     val logChannelId: Long?,
     val recruitChannelId: Long?,
+    /** 開催日前日のリマインド送信時刻(JST)。未設定は [DEFAULT_REMINDER_TIME] */
+    val reminderTime: LocalTime? = null,
 ) {
+    /** 初期設定完了判定。reminderTime は既定値があるため対象外 */
     val isComplete: Boolean
         get() = eventCategoryId != null &&
             archiveCategoryId != null &&
             adminRoleId != null &&
             logChannelId != null &&
             recruitChannelId != null
+
+    val effectiveReminderTime: LocalTime
+        get() = reminderTime ?: DEFAULT_REMINDER_TIME
+
+    companion object {
+        val DEFAULT_REMINDER_TIME: LocalTime = LocalTime.of(12, 0)
+    }
 }
 
 data class Event(

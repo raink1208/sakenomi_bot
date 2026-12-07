@@ -24,6 +24,11 @@ object CommandRegistry {
                     OptionData(OptionType.ROLE, "role", "ロール(admin-role の場合)", false),
                 ),
             SubcommandData("show", "現在の設定を表示します"),
+            SubcommandData("reminder-time", "開催日前日のリマインドを送る時刻を設定します(既定 12:00)")
+                .addOptions(
+                    OptionData(OptionType.STRING, "time", "送信時刻(HH:mm、日本時間)例: 12:00", true)
+                        .setRequiredLength(4, 5),
+                ),
             SubcommandData("next-number", "次に作成するイベントの「第n回」番号を設定します(既存サーバー導入時などに使用)")
                 .addOptions(
                     OptionData(OptionType.INTEGER, "number", "次のイベントに割り当てる番号", true).setMinValue(1),

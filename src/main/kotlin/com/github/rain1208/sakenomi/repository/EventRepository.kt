@@ -3,9 +3,13 @@ package com.github.rain1208.sakenomi.repository
 import com.github.rain1208.sakenomi.domain.Event
 import com.github.rain1208.sakenomi.domain.EventStatus
 import org.jetbrains.exposed.sql.LongColumnType
+import org.jetbrains.exposed.sql.Op
 import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNull
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
 import org.jetbrains.exposed.sql.and
+import org.jetbrains.exposed.sql.or
 import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
@@ -166,6 +170,39 @@ class EventRepository {
             }
         }
     }
+
+    /** 開催日が [eventDate] で、その開催日に対して未リマインドの募集中イベント */
+    fun listReminderCandidates(eventDate: LocalDate): List<Event> = transaction {
+        EventsTable.selectAll()
+            .where {
+                (EventsTable.status eq EventStatus.RECRUITING.name) and
+                    (EventsTable.eventDate eq eventDate) and
+                    notRemindedFor(eventDate)
+            }
+            .map { it.toEvent() }
+    }
+
+    /**
+     * リマインド送信権を確保する(送信前に記録し二重送信を防ぐ)。
+     * 既に同じ開催日で記録済みなら false
+     */
+    fun claimReminder(id: Long, eventDate: LocalDate): Boolean = transaction {
+        EventsTable.update({ (EventsTable.id eq id) and notRemindedFor(eventDate) }) {
+            it[remindedForDate] = eventDate
+        } > 0
+    }
+
+    /** 一時的な送信失敗時に確保を取り消し、次回のチェックで再送させる */
+    fun releaseReminder(id: Long, eventDate: LocalDate) {
+        transaction {
+            EventsTable.update({ (EventsTable.id eq id) and (EventsTable.remindedForDate eq eventDate) }) {
+                it[remindedForDate] = null
+            }
+        }
+    }
+
+    private fun notRemindedFor(eventDate: LocalDate): Op<Boolean> =
+        EventsTable.remindedForDate.isNull() or (EventsTable.remindedForDate neq eventDate)
 
     fun delete(id: Long) {
         transaction {

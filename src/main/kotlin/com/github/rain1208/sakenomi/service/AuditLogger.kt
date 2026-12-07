@@ -139,6 +139,20 @@ class AuditLogger(
         )
     }
 
+    /** リマインドを送れなかった(再送しない)場合に運営へ知らせる */
+    fun reminderFailed(guild: Guild, event: Event, reason: String) {
+        send(
+            guild,
+            EmbedBuilder()
+                .setTitle("⚠️ リマインド送信失敗")
+                .addField("イベント", "第${event.number}回 ${event.name}", false)
+                .addField("理由", reason, false)
+                .setColor(0xE67E22)
+                .setTimestamp(Instant.now())
+                .build(),
+        )
+    }
+
     private fun send(guild: Guild, embed: MessageEmbed) {
         val logChannelId = settingsRepository.find(guild.idLong).logChannelId ?: return
         guild.getTextChannelById(logChannelId)

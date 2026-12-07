@@ -18,6 +18,7 @@ import com.github.rain1208.sakenomi.repository.OshiRepository
 import com.github.rain1208.sakenomi.repository.ParticipantRepository
 import com.github.rain1208.sakenomi.repository.PartyRepository
 import com.github.rain1208.sakenomi.repository.PaymentRepository
+import com.github.rain1208.sakenomi.scheduler.ReminderScheduler
 import com.github.rain1208.sakenomi.service.AttendanceService
 import com.github.rain1208.sakenomi.service.AuditLogger
 import com.github.rain1208.sakenomi.service.EventService
@@ -26,6 +27,7 @@ import com.github.rain1208.sakenomi.service.OshiService
 import com.github.rain1208.sakenomi.service.ParticipantService
 import com.github.rain1208.sakenomi.service.PartyService
 import com.github.rain1208.sakenomi.service.PaymentService
+import com.github.rain1208.sakenomi.service.ReminderService
 import com.github.rain1208.sakenomi.service.RosterService
 import com.github.rain1208.sakenomi.service.SettingsService
 import org.koin.dsl.module
@@ -57,6 +59,10 @@ fun appModule(config: AppConfig) = module {
     single { PaymentService(get(), get(), get(), get()) }
     single { AttendanceService(get(), get(), get()) }
     single { OshiService(get(), get()) }
+    single { ReminderService(get(), get(), get(), get(), get(), get()) }
+
+    // Scheduler
+    single { ReminderScheduler(get()) }
 
     // Handler
     single { SettingsCommandHandler(get(), get()) }

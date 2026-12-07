@@ -4,6 +4,7 @@ import net.dv8tion.jda.api.JDA
 import net.dv8tion.jda.api.Permission
 import net.dv8tion.jda.api.entities.Guild
 import net.dv8tion.jda.api.entities.Member
+import net.dv8tion.jda.api.entities.MessageEmbed
 import net.dv8tion.jda.api.entities.Role
 import net.dv8tion.jda.api.entities.channel.concrete.Category
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel
@@ -209,6 +210,18 @@ class DiscordGateway {
     /** イベントチャンネルへの参加/退出ログ投稿など */
     fun sendChannelMessage(guild: Guild, channelId: Long, content: String) {
         guild.getTextChannelById(channelId)?.sendMessage(content)?.queue({}, {})
+    }
+
+    /**
+     * イベントチャンネルへリマインドを投稿する(送信成否を呼び出し側で判定するため同期実行)。
+     * 通知対象はイベントロールのみに限定し、Embed 内のユーザー表記などで余計な通知が飛ばないようにする
+     */
+    fun sendReminder(channel: TextChannel, roleId: Long, content: String, embed: MessageEmbed) {
+        channel.sendMessage(content)
+            .setEmbeds(embed)
+            .setAllowedMentions(emptyList())
+            .mentionRoles(roleId)
+            .complete()
     }
 
     fun deleteRole(guild: Guild, roleId: Long) {

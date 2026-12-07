@@ -2,6 +2,7 @@ package com.github.rain1208.sakenomi.repository
 
 import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.javatime.date
+import org.jetbrains.exposed.sql.javatime.time
 import org.jetbrains.exposed.sql.javatime.timestampWithTimeZone
 
 // created_at / joined_at 等 DB デフォルトに任せる列は Exposed には定義しない
@@ -13,6 +14,7 @@ object GuildSettingsTable : Table("guild_settings") {
     val adminRoleId = long("admin_role_id").nullable()
     val logChannelId = long("log_channel_id").nullable()
     val recruitChannelId = long("recruit_channel_id").nullable()
+    val reminderTime = time("reminder_time").nullable()
     val updatedAt = timestampWithTimeZone("updated_at")
 
     override val primaryKey = PrimaryKey(guildId)
@@ -38,6 +40,7 @@ object EventsTable : Table("events") {
     val recruitMessageId = long("recruit_message_id").nullable()
     val organizerUserId = long("organizer_user_id")
     val archivedAt = timestampWithTimeZone("archived_at").nullable()
+    val remindedForDate = date("reminded_for_date").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }

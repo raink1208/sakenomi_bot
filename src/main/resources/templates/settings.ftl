@@ -53,6 +53,10 @@
       </select>
     </label>
     <label>
+      リマインド時刻(開催日前日・日本時間)
+      <input type="time" name="reminder-time" value="${reminderTime}" required>
+    </label>
+    <label>
       次回イベント番号(第n回)
       <input type="number" name="next-number" min="1" value="${nextNumber?c}">
     </label>

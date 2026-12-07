@@ -7,6 +7,7 @@ import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.upsert
+import java.time.LocalTime
 import java.time.OffsetDateTime
 
 class GuildSettingsRepository {
@@ -29,6 +30,16 @@ class GuildSettingsRepository {
         }
     }
 
+    fun setReminderTime(guildId: Long, time: LocalTime) {
+        transaction {
+            GuildSettingsTable.upsert(GuildSettingsTable.guildId) {
+                it[GuildSettingsTable.guildId] = guildId
+                it[reminderTime] = time
+                it[updatedAt] = OffsetDateTime.now()
+            }
+        }
+    }
+
     private fun columnFor(key: SettingKey): Column<Long?> = when (key) {
         SettingKey.EVENT_CATEGORY -> GuildSettingsTable.eventCategoryId
         SettingKey.ARCHIVE_CATEGORY -> GuildSettingsTable.archiveCategoryId
@@ -44,5 +55,6 @@ class GuildSettingsRepository {
         adminRoleId = this[GuildSettingsTable.adminRoleId],
         logChannelId = this[GuildSettingsTable.logChannelId],
         recruitChannelId = this[GuildSettingsTable.recruitChannelId],
+        reminderTime = this[GuildSettingsTable.reminderTime],
     )
 }

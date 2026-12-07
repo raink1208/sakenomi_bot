@@ -1,9 +1,11 @@
 package com.github.rain1208.sakenomi.discord.command
 
+import com.github.rain1208.sakenomi.domain.GuildSettings
 import com.github.rain1208.sakenomi.domain.ServiceException
 import com.github.rain1208.sakenomi.domain.SettingKey
 import com.github.rain1208.sakenomi.repository.EventRepository
 import com.github.rain1208.sakenomi.service.SettingsService
+import com.github.rain1208.sakenomi.util.AppTime
 import com.github.rain1208.sakenomi.util.Permissions
 import net.dv8tion.jda.api.EmbedBuilder
 import net.dv8tion.jda.api.entities.channel.ChannelType
@@ -24,6 +26,7 @@ class SettingsCommandHandler(
             "set" -> set(event)
             "show" -> show(event)
             "next-number" -> setNextNumber(event)
+            "reminder-time" -> setReminderTime(event)
         }
     }
 
@@ -78,6 +81,7 @@ class SettingsCommandHandler(
             .addField(SettingKey.LOG_CHANNEL.label, formatChannel(settings.logChannelId), true)
             .addField(SettingKey.RECRUIT_CHANNEL.label, formatChannel(settings.recruitChannelId), true)
             .addField("次回イベント番号", "第${nextNumber}回", true)
+            .addField("リマインド時刻", formatReminderTime(settings), true)
             .setFooter(if (settings.isComplete) "初期設定完了" else "初期設定が未完了です")
             .setColor(0x2ECC71)
             .build()
@@ -94,6 +98,19 @@ class SettingsCommandHandler(
         }
         eventRepository.setNextNumber(guildId, number)
         event.reply("✅ 次回のイベントは「第${number}回」として作成されます。").setEphemeral(true).queue()
+    }
+
+    /** 開催日前日のリマインド送信時刻(§10.11) */
+    private fun setReminderTime(event: SlashCommandInteractionEvent) {
+        val time = settingsService.setReminderTime(event.guild!!.idLong, event.getOption("time")!!.asString)
+        event.reply("✅ リマインド時刻を前日 ${AppTime.formatTime(time)} に設定しました。開催日前日のこの時刻に、イベントチャンネルで参加者へ通知します。")
+            .setEphemeral(true)
+            .queue()
+    }
+
+    private fun formatReminderTime(settings: GuildSettings): String {
+        val label = "前日 ${AppTime.formatTime(settings.effectiveReminderTime)}"
+        return if (settings.reminderTime == null) "$label(既定)" else label
     }
 
     private fun formatChannel(id: Long?): String = id?.let { "<#$it>" } ?: "未設定"
